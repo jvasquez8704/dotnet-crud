@@ -1,0 +1,63 @@
+services:
+  # Servicio de MySQL
+  mysql:
+    image: mysql:8.0
+    container_name: studentcrud_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: StudentDB
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: apppassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d
+    networks:
+      - studentcrud_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # Servicio de la API .NET Core
+  studentcrud_api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: studentcrud_api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      - ConnectionStrings__DefaultConnection=Server=mysql;Database=StudentDB;User=root;Password=rootpassword;
+    ports:
+      - "5001:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - studentcrud_network
+    restart: unless-stopped
+
+  # Servicio de phpMyAdmin (opcional, para administrar la base de datos)
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    platform: linux/amd64
+    container_name: studentcrud_phpmyadmin
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: root
+      PMA_PASSWORD: rootpassword
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql
+    networks:
+      - studentcrud_network
+
+volumes:
+  mysql_data:
+
+networks:
+  studentcrud_network:
+    driver: bridge
